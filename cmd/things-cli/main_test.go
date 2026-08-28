@@ -666,6 +666,7 @@ func testStateForListFilters() *memory.State {
 	state := memory.NewState()
 	today := time.Now().UTC()
 	tomorrow := today.Add(24 * time.Hour)
+	yesterday := today.Add(-24 * time.Hour)
 
 	state.Areas[testAreaID] = &thingscloud.Area{UUID: testAreaID, Title: "Work"}
 	state.Tasks[testProjectID] = &thingscloud.Task{
@@ -683,6 +684,18 @@ func testStateForListFilters() *memory.State {
 		Title:         "Today Task",
 		Schedule:      thingscloud.TaskScheduleAnytime,
 		ScheduledDate: &today,
+	}
+	state.Tasks["carried-1"] = &thingscloud.Task{
+		UUID:          "carried-1",
+		Title:         "Carried Task",
+		Schedule:      thingscloud.TaskScheduleAnytime,
+		ScheduledDate: &yesterday,
+	}
+	state.Tasks["deferred-due-1"] = &thingscloud.Task{
+		UUID:          "deferred-due-1",
+		Title:         "Deferred Due Task",
+		Schedule:      thingscloud.TaskScheduleSomeday,
+		ScheduledDate: &yesterday,
 	}
 	state.Tasks["anytime-1"] = &thingscloud.Task{
 		UUID:     "anytime-1",
@@ -719,6 +732,12 @@ func testStateForListFilters() *memory.State {
 		Schedule: thingscloud.TaskScheduleAnytime,
 		Status:   thingscloud.TaskStatusCompleted,
 	}
+	state.Tasks["canceled-1"] = &thingscloud.Task{
+		UUID:     "canceled-1",
+		Title:    "Canceled Task",
+		Schedule: thingscloud.TaskScheduleInbox,
+		Status:   thingscloud.TaskStatusCanceled,
+	}
 	state.Tasks["trashed-1"] = &thingscloud.Task{
 		UUID:     "trashed-1",
 		Title:    "Trashed Task",
@@ -752,7 +771,7 @@ func requireUUIDs(t *testing.T, tasks []TaskOutput, want ...string) {
 func TestListTasksLocationFilters(t *testing.T) {
 	state := testStateForListFilters()
 
-	requireUUIDs(t, listTasks(state, map[string]string{"today": "true"}), "today-1")
+	requireUUIDs(t, listTasks(state, map[string]string{"today": "true"}), "carried-1", "deferred-due-1", "today-1")
 	requireUUIDs(t, listTasks(state, map[string]string{"inbox": "true"}), "inbox-1")
 	requireUUIDs(t, listTasks(state, map[string]string{"someday": "true"}), "someday-1")
 	requireUUIDs(t, listTasks(state, map[string]string{"upcoming": "true"}), "upcoming-1")
