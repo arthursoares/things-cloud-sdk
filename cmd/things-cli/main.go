@@ -785,8 +785,7 @@ func taskToOutput(t *thingscloud.Task) TaskOutput {
 }
 
 func listTasks(state *memory.State, opts map[string]string) []TaskOutput {
-	now := time.Now().UTC()
-	tomorrowStart := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
+	tomorrowStart := time.Unix(todayMidnightUTC(), 0).UTC().AddDate(0, 0, 1)
 	searchQuery := strings.ToLower(strings.TrimSpace(opts["search"]))
 
 	var tasks []TaskOutput

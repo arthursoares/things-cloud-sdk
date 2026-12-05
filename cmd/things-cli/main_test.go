@@ -664,9 +664,9 @@ func TestCLIStateCacheMalformedFileTreatedAsNoCache(t *testing.T) {
 
 func testStateForListFilters() *memory.State {
 	state := memory.NewState()
-	today := time.Now().UTC()
-	tomorrow := today.Add(24 * time.Hour)
-	yesterday := today.Add(-24 * time.Hour)
+	today := time.Unix(todayMidnightUTC(), 0).UTC()
+	tomorrow := today.AddDate(0, 0, 1)
+	yesterday := today.AddDate(0, 0, -1)
 
 	state.Areas[testAreaID] = &thingscloud.Area{UUID: testAreaID, Title: "Work"}
 	state.Tasks[testProjectID] = &thingscloud.Task{
