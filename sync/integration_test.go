@@ -247,8 +247,9 @@ func TestStateQueries(t *testing.T) {
 	defer syncer.Close()
 
 	// Create test data directly
-	today := startOfDay(time.Now())
-	tomorrow := today.Add(24 * time.Hour)
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	tomorrow := today.AddDate(0, 0, 1)
 
 	mustSaveTask(t, syncer, &things.Task{UUID: "inbox-1", Title: "Inbox Task", Schedule: things.TaskScheduleInbox, Status: things.TaskStatusPending})
 	mustSaveTask(t, syncer, &things.Task{UUID: "anytime-1", Title: "Anytime Task", Schedule: things.TaskScheduleAnytime, Status: things.TaskStatusPending})

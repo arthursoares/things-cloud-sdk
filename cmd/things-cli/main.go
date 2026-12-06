@@ -784,26 +784,19 @@ func taskToOutput(t *thingscloud.Task) TaskOutput {
 	return out
 }
 
-func sameDay(a, b time.Time) bool {
-	ay, am, ad := a.Date()
-	by, bm, bd := b.Date()
-	return ay == by && am == bm && ad == bd
-}
-
 func listTasks(state *memory.State, opts map[string]string) []TaskOutput {
-	now := time.Now().UTC()
-	tomorrowStart := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
+	tomorrowStart := time.Unix(todayMidnightUTC(), 0).UTC().AddDate(0, 0, 1)
 	searchQuery := strings.ToLower(strings.TrimSpace(opts["search"]))
 
 	var tasks []TaskOutput
 	for _, task := range state.Tasks {
-		if task.InTrash || task.Status == 3 || task.Type == thingscloud.TaskTypeProject {
+		if task.InTrash || task.Status == thingscloud.TaskStatusCanceled || task.Status == thingscloud.TaskStatusCompleted || task.Type == thingscloud.TaskTypeProject {
 			continue
 		}
 
 		// Filters
 		if _, ok := opts["today"]; ok {
-			if task.Schedule != thingscloud.TaskScheduleAnytime || task.ScheduledDate == nil || !sameDay(*task.ScheduledDate, now) {
+			if (task.Schedule != thingscloud.TaskScheduleAnytime && task.Schedule != thingscloud.TaskScheduleSomeday) || task.ScheduledDate == nil || !task.ScheduledDate.Before(tomorrowStart) {
 				continue
 			}
 		}

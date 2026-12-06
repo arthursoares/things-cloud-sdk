@@ -43,7 +43,7 @@ func (st *State) Tag(uuid string) (*things.Tag, error) {
 func (st *State) AllTasks(opts QueryOpts) ([]*things.Task, error) {
 	query := `SELECT uuid FROM tasks WHERE type = 0 AND deleted = 0`
 	if !opts.IncludeCompleted {
-		query += " AND status != 3"
+		query += " AND status NOT IN (2, 3)"
 	}
 	if !opts.IncludeTrashed {
 		query += " AND in_trash = 0"
@@ -56,7 +56,7 @@ func (st *State) AllTasks(opts QueryOpts) ([]*things.Task, error) {
 func (st *State) AllProjects(opts QueryOpts) ([]*things.Task, error) {
 	query := `SELECT uuid FROM tasks WHERE type = 1 AND deleted = 0`
 	if !opts.IncludeCompleted {
-		query += " AND status != 3"
+		query += " AND status NOT IN (2, 3)"
 	}
 	if !opts.IncludeTrashed {
 		query += " AND in_trash = 0"
@@ -107,7 +107,7 @@ func (st *State) AllTags() ([]*things.Tag, error) {
 func (st *State) TasksInInbox(opts QueryOpts) ([]*things.Task, error) {
 	query := `SELECT uuid FROM tasks WHERE type = 0 AND schedule = 0 AND deleted = 0`
 	if !opts.IncludeCompleted {
-		query += " AND status != 3"
+		query += " AND status NOT IN (2, 3)"
 	}
 	if !opts.IncludeTrashed {
 		query += " AND in_trash = 0"
@@ -116,22 +116,21 @@ func (st *State) TasksInInbox(opts QueryOpts) ([]*things.Task, error) {
 	return st.queryTasks(query)
 }
 
-// TasksInToday returns tasks scheduled for today
+// TasksInToday returns pending tasks whose scheduled day has arrived.
 func (st *State) TasksInToday(opts QueryOpts) ([]*things.Task, error) {
-	today := startOfDay(time.Now())
-	tomorrow := today.Add(24 * time.Hour)
+	tomorrow := startOfTomorrowUTC(time.Now())
 
-	query := `SELECT uuid FROM tasks WHERE type = 0 AND schedule = 1
-		AND scheduled_date >= ? AND scheduled_date < ? AND deleted = 0`
+	query := `SELECT uuid FROM tasks WHERE type = 0 AND schedule IN (1, 2)
+		AND scheduled_date < ? AND deleted = 0`
 	if !opts.IncludeCompleted {
-		query += " AND status != 3"
+		query += " AND status NOT IN (2, 3)"
 	}
 	if !opts.IncludeTrashed {
 		query += " AND in_trash = 0"
 	}
-	query += ` ORDER BY today_index, "index"`
+	query += ` ORDER BY scheduled_date DESC, today_index, "index"`
 
-	rows, err := st.db.Query(query, today.Unix(), tomorrow.Unix())
+	rows, err := st.db.Query(query, tomorrow.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +156,7 @@ func (st *State) TasksInSomeday(opts QueryOpts) ([]*things.Task, error) {
 
 // TasksInUpcoming returns tasks scheduled for future dates.
 func (st *State) TasksInUpcoming(opts QueryOpts) ([]*things.Task, error) {
-	tomorrow := startOfDay(time.Now()).Add(24 * time.Hour)
+	tomorrow := startOfTomorrowUTC(time.Now())
 
 	query := `SELECT uuid FROM tasks WHERE type = 0 AND schedule = 2
 		AND scheduled_date >= ? AND deleted = 0`
@@ -172,11 +171,21 @@ func (st *State) TasksInUpcoming(opts QueryOpts) ([]*things.Task, error) {
 	return st.scanTaskUUIDs(rows)
 }
 
+// TasksInLogbook returns completed and canceled tasks, newest first.
+func (st *State) TasksInLogbook(opts QueryOpts) ([]*things.Task, error) {
+	query := `SELECT uuid FROM tasks WHERE type = 0 AND status IN (2, 3) AND deleted = 0`
+	if !opts.IncludeTrashed {
+		query += " AND in_trash = 0"
+	}
+	query += ` ORDER BY completion_date DESC, "index"`
+	return st.queryTasks(query)
+}
+
 // TasksInProject returns tasks belonging to a project
 func (st *State) TasksInProject(projectUUID string, opts QueryOpts) ([]*things.Task, error) {
 	query := `SELECT uuid FROM tasks WHERE type = 0 AND project_uuid = ? AND deleted = 0`
 	if !opts.IncludeCompleted {
-		query += " AND status != 3"
+		query += " AND status NOT IN (2, 3)"
 	}
 	if !opts.IncludeTrashed {
 		query += " AND in_trash = 0"
@@ -195,7 +204,7 @@ func (st *State) TasksInProject(projectUUID string, opts QueryOpts) ([]*things.T
 func (st *State) TasksInArea(areaUUID string, opts QueryOpts) ([]*things.Task, error) {
 	query := `SELECT uuid FROM tasks WHERE type = 0 AND area_uuid = ? AND deleted = 0`
 	if !opts.IncludeCompleted {
-		query += " AND status != 3"
+		query += " AND status NOT IN (2, 3)"
 	}
 	if !opts.IncludeTrashed {
 		query += " AND in_trash = 0"
@@ -328,7 +337,7 @@ func (st *State) scanTaskUUIDs(rows *sql.Rows) ([]*things.Task, error) {
 
 func applyTaskQueryOpts(query string, opts QueryOpts) string {
 	if !opts.IncludeCompleted {
-		query += " AND status != 3"
+		query += " AND status NOT IN (2, 3)"
 	}
 	if !opts.IncludeTrashed {
 		query += " AND in_trash = 0"
@@ -336,8 +345,9 @@ func applyTaskQueryOpts(query string, opts QueryOpts) string {
 	return query
 }
 
-func startOfDay(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+// startOfTomorrowUTC returns midnight UTC of the calendar day after now's local date.
+func startOfTomorrowUTC(now time.Time) time.Time {
+	return time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
 }
 
 func likePattern(query string) string {
