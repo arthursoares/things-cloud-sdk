@@ -156,12 +156,39 @@ func TestCompletedAndCanceledFiltering(t *testing.T) {
 	if len(inbox) != 1 || inbox[0].UUID != "pending" {
 		t.Fatalf("Inbox = %v, want pending only", keysOfTasks(inbox))
 	}
-	logbook, err := syncer.State().TasksInLogbook(QueryOpts{})
-	if err != nil {
-		t.Fatal(err)
+	newer := now.Add(time.Hour)
+	older := now.Add(-time.Hour)
+	for _, task := range []*things.Task{
+		{UUID: "canceled", Schedule: things.TaskScheduleInbox, Status: things.TaskStatusCanceled, CompletionDate: &newer},
+		{UUID: "trashed", Schedule: things.TaskScheduleInbox, Status: things.TaskStatusCompleted, CompletionDate: &older, InTrash: true},
+	} {
+		if err := syncer.saveTask(task); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if len(logbook) != 2 {
-		t.Fatalf("Logbook = %v, want completed and canceled", keysOfTasks(logbook))
+	for _, tc := range []struct {
+		name string
+		opts QueryOpts
+		want []string
+	}{
+		{"exclude trashed", QueryOpts{}, []string{"canceled", "completed"}},
+		{"include trashed", QueryOpts{IncludeTrashed: true}, []string{"canceled", "completed", "trashed"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logbook, err := syncer.State().TasksInLogbook(tc.opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := keysOfTasks(logbook)
+			if len(got) != len(tc.want) {
+				t.Fatalf("Logbook = %v, want %v", got, tc.want)
+			}
+			for i := range tc.want {
+				if got[i] != tc.want[i] {
+					t.Fatalf("Logbook = %v, want %v", got, tc.want)
+				}
+			}
+		})
 	}
 }
 
