@@ -108,10 +108,17 @@ func validateTaskReadNote(raw json.RawMessage) error {
 	if err := json.Unmarshal(value, &note); err != nil {
 		return fmt.Errorf("decoding task note: %w", err)
 	}
-	if note.Type != NoteTypeFullText && note.Type != NoteTypeDelta {
-		return fmt.Errorf("unsupported task note type %d", note.Type)
+	switch note.Type {
+	case NoteTypeFullText, NoteTypeDelta:
+		return nil
+	case NoteTypeEmpty:
+		// Only a textless placeholder is understood; reject one with content.
+		if note.Value != "" || len(note.Patches) != 0 {
+			return fmt.Errorf("task note type 0 must not carry text or patches")
+		}
+		return nil
 	}
-	return nil
+	return fmt.Errorf("unsupported task note type %d", note.Type)
 }
 
 // ResolveNote applies the note field to current using the read protocol's
@@ -134,6 +141,8 @@ func (p TaskReadPayload) ResolveNote(current string) (string, error) {
 		return "", fmt.Errorf("decoding task note: %w", err)
 	}
 	switch note.Type {
+	case NoteTypeEmpty:
+		return "", nil
 	case NoteTypeFullText:
 		return note.Value, nil
 	case NoteTypeDelta:

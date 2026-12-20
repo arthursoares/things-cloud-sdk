@@ -43,7 +43,7 @@ func TestTaskReadPayloadRejectsNonObjects(t *testing.T) {
 }
 
 func TestTaskReadPayloadAcceptsKnownNoteFormats(t *testing.T) {
-	for _, raw := range []string{`{"nt":null}`, `{"nt":"legacy text"}`, `{"nt":{"t":1,"v":""}}`, `{"nt":{"t":2,"ps":[{"p":0,"l":0,"r":"hello"}]}}`} {
+	for _, raw := range []string{`{"nt":null}`, `{"nt":"legacy text"}`, `{"nt":{"t":1,"v":""}}`, `{"nt":{"t":2,"ps":[{"p":0,"l":0,"r":"hello"}]}}`, `{"nt":{"_t":"tx","t":0,"diag":"createSet"}}`} {
 		if _, err := DecodeTaskReadPayload([]byte(raw)); err != nil {
 			t.Errorf("known note format rejected: %v", err)
 		}
@@ -63,6 +63,7 @@ func TestTaskReadPayloadResolveNote(t *testing.T) {
 		{name: "null", current: "old", raw: `{"nt":null}`, want: ""},
 		{name: "plain", current: "old", raw: `{"nt":"a plain note"}`, want: "a plain note"},
 		{name: "full", current: "old", raw: `{"nt":{"t":1,"v":"full replacement"}}`, want: "full replacement"},
+		{name: "empty placeholder", current: "old", raw: `{"nt":{"_t":"tx","t":0,"diag":"createSet"}}`, want: ""},
 		{name: "delta", current: "there", raw: `{"nt":{"t":2,"ps":[{"p":0,"l":0,"r":"Hi "}]}}`, want: "Hi there"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -89,6 +90,8 @@ func TestTaskReadPayloadRejectsUnknownAndMalformedNotes(t *testing.T) {
 		`{"nt":42}`,
 		`{"nt":{"t":3,"v":"unsupported"}}`,
 		`{"nt":{"t":2,"ps":"malformed"}}`,
+		`{"nt":{"t":0,"v":"text on a placeholder"}}`,
+		`{"nt":{"t":0,"ps":[{"p":0,"l":0,"r":"x"}]}}`,
 	} {
 		if _, err := DecodeTaskReadPayload([]byte(raw)); err == nil {
 			t.Errorf("DecodeTaskReadPayload accepted %s", raw)
