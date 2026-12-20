@@ -11,6 +11,10 @@ const NoteTypeFullText = 1
 // NoteTypeDelta indicates a note with incremental patches
 const NoteTypeDelta = 2
 
+// NoteTypeEmpty is a placeholder note without text, e.g.
+// {"_t":"tx","t":0,"diag":"createSet"}, which Things writes on some creates.
+const NoteTypeEmpty = 0
+
 // NotePatch describes a single text replacement operation
 type NotePatch struct {
 	Replacement string `json:"r"`
